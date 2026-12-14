@@ -1,0 +1,12 @@
+.env
+
+node_modules/
+dist/
+build/
+.next/
+.vite/
+coverage/
+
+__pycache__/
+
+.vscode/
