@@ -2,11 +2,11 @@
 
 node_modules/
 dist/
-build/
-.next/
 .vite/
-coverage/
 
 __pycache__/
+*.pyc
+.venv/
+.pytest_cache/
 
 .vscode/
