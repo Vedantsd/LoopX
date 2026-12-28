@@ -6,11 +6,9 @@
 
 ## Project Concept & Roadmap
 
-LoopX's full architecture is structured around turning unstructured specifications into agent-ready context:
-
-1. **Text Ingestion & Cleaning** — Accept raw textual project requirements, specs, and notes, and normalize them in Python.
-2. **Chunking & Vectorization** — Split cleaned documentation into section-aware chunks and store embeddings in a vector database.
-3. **RAG Retrieval & Intelligence Generation** — Retrieve relevant context and use LLMs to generate development goals, task checklists, implementation roadmaps, and project-specific `skill.md` files for AI coding agents.
+1. **Text Ingestion & Cleaning *(Implemented)*** — Accept raw textual project requirements, specs, and notes, and normalize them in Python.
+2. **Chunking & Vectorization *(Implemented)*** — Split cleaned documentation into section-aware overlapping chunks, compute L2-normalized TF-IDF vectors, persist vector indexes, and run cosine-similarity search.
+3. **RAG Retrieval & Intelligence Generation *(Planned)*** — Use retrieved context with LLMs to generate development goals, task checklists, implementation roadmaps, and project-specific `skill.md` files for AI coding agents.
 
 ---
 
@@ -29,18 +27,38 @@ LoopX's full architecture is structured around turning unstructured specificatio
 
 ---
 
-## Python Text Cleaning Pipeline
+## Pipeline Overview
 
-Implemented in `backend/app/text_pipeline.py` (`clean_text(raw_text: str)`), the cleaner applies the following steps in order and logs which operations ran:
+### 1. Python Text Cleaning (`clean_text`)
+Implemented in `backend/app/text_pipeline.py`:
+1. Strips HTML tags while preserving block line breaks and unescaping entities.
+2. Applies Unicode `NFKC` normalization.
+3. Removes zero-width and ASCII control characters.
+4. Standardizes line endings (`\r\n`/`\r` → `\n`) and non-breaking spaces.
+5. Normalizes smart quotes, dashes, and ellipses.
+6. Normalizes Unicode bullets (`•`, `▪`, `◦`, etc.) to Markdown `- ` bullets.
+7. Compacts excessive inline whitespace, trims trailing spaces, and collapses 3+ blank lines.
 
-1. **HTML Tag Removal**: Replaces block HTML tags (`<p>`, `<div>`, `<br>`, `<li>`, `<tr>`, `<h1>`–`<h6>`, `<section>`, `<article>`) with newlines, strips remaining tags, and unescapes HTML entities.
-2. **Unicode Normalization**: Applies `unicodedata.normalize("NFKC", text)`.
-3. **Invisible & Control Character Removal**: Strips zero-width characters (`\u200b`–`\u200f`, `\u202a`–`\u202e`, `\u2060`, `\ufeff`) and ASCII control characters (`\x00`–`\x08`, `\x0b`, `\x0c`, `\x0e`–`\x1f`, `\x7f`).
-4. **Line-Ending & Non-Breaking Space Standardization**: Converts `\r\n` / `\r` to `\n` and `\xa0` to regular spaces.
-5. **Punctuation Normalization**: Converts smart quotes (`“ ” ‘ ’`) to ASCII quotes (`" '`), em/en dashes (`— –`) to `-`, and ellipsis (`…`) to `...`.
-6. **Bullet Normalization**: Converts Unicode bullets (`•`, `▪`, `◦`, `‣`, `⁃`, `●`, `○`) into standard Markdown `- ` list items.
-7. **Per-Line Whitespace Cleanup**: Trims trailing spaces, caps leading indentation at 4 spaces, and collapses multiple internal whitespace runs into single spaces.
-8. **Blank-Line Compaction**: Collapses 3+ consecutive newlines down to 2 (`\n\n`) and trims outer whitespace.
+### 2. Section-Aware Chunking (`chunk_text`)
+Implemented in `backend/app/text_pipeline.py`:
+- Detects Markdown `# Heading` and `Title:` section headers so chunks retain their section label.
+- Splits oversized paragraphs at sentence and word boundaries up to `chunk_size` with configurable `chunk_overlap`.
+
+### 3. TF-IDF Vector Index & Similarity Search (`LocalVectorIndex`)
+Implemented in `backend/app/vector_store.py`:
+- Tokenizes chunk metadata and content into unigrams and bigrams (filtering stop words).
+- Computes L2-normalized TF-IDF vectors and extracts top terms per chunk.
+- Persists vector indexes to `backend/data/indexes/<index_id>.json` (gitignored).
+- Supports cosine-similarity retrieval with matched term attribution via `POST /api/search`.
+
+---
+
+## API Endpoints
+
+- `GET /api/health` — Backend readiness check.
+- `POST /api/clean` — Cleans raw text and returns `cleaned_text` + `stats`.
+- `POST /api/chunk-vectorize` — Cleans text, splits into chunks, builds TF-IDF vectors, saves index, and returns `index_id`, `cleaned_text`, `stats`, `chunks`, and `vocab_size`.
+- `POST /api/search` — Queries a saved `index_id` and returns top-k chunks ranked by cosine similarity with `matched_terms`.
 
 ---
 
@@ -62,3 +80,17 @@ npm.cmd run dev
 ```
 
 Open **`http://localhost:5173`** in your browser.
+
+---
+
+## Testing & Build Verification
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+```powershell
+cd frontend
+npm.cmd run build
+```
