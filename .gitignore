@@ -8,5 +8,6 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+backend/data/
 
 .vscode/
