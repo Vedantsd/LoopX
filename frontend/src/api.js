@@ -35,3 +35,17 @@ export function cleanText(text) {
     body: JSON.stringify({ text }),
   });
 }
+
+export function chunkAndVectorize(payload) {
+  return request('/api/chunk-vectorize', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function searchVectors(payload) {
+  return request('/api/search', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
